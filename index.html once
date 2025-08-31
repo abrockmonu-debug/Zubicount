@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Zubi's Counting Game</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; }
+        canvas { display: block; background-color: #f0f0f0; }
+        #score-container {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2em;
+            color: #333;
+            text-align: center;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div id="score-container">
+        <div id="score-text">Score: 0</div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreText = document.getElementById('score-text');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let score = 0;
+        let lastTimestamp = 0;
+        const speed = 200; // pixels per second
+
+        const zubiCode = {
+            '0': 'Happening',
+            '1': 'How',
+            '2': 'Zubi',
+            '3': 'Baby',
+            '4': 'Whatley',
+            '5': 'Are',
+            '6': 'You',
+            '7': 'Hello',
+            '8': 'What',
+            '9': 'Is',
+            '10': 'Goodbye',
+            '20': 'Daylist',
+            '25': 'Sorry',
+            '30': 'Maths',
+            '40': 'Stop',
+            '43': 'Wow',
+            '44': 'With',
+            '45': 'Counting',
+            '46': 'By',
+            '47': 'Playtime',
+            '48': 'Number',
+            '49': 'Bed',
+            '50': 'Go',
+            '51': 'Dont',
+            '59': 'Cuddles',
+            '71': 'Or',
+            '72': 'Yes',
+            '73': 'No',
+            '74': 'Why',
+            '75': 'Please',
+            '76': 'Calculator',
+            '77': 'Countdown',
+            '78': 'Count',
+            '79': 'Down',
+            '80': 'Up',
+            '81': 'Can',
+            '82': 'We',
+            '83': 'Do',
+            '84': 'That',
+            '85': 'It\'s',
+            '86': 'To',
+            '87': 'Some',
+            '88': 'Now',
+            '89': 'My',
+            '90': 'School',
+            '91': 'Not',
+            '92': 'Finished',
+            '93': 'Code',
+            '94': 'Talking',
+            '95': 'In',
+            '96': 'Circles',
+            '97': 'Know',
+            '98': 'Triangles',
+            '99': 'Timer',
+            '100': 'Love',
+            '189': 'Mummy'
+        };
+
+        let fallingWords = [];
+        const spawnInterval = 1000; // milliseconds
+        let lastSpawnTime = 0;
+        let nextNumber = 1;
+
+        function getRandomColor() {
+            const letters = '0123456789ABCDEF';
+            let color = '#';
+            for (let i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+
+        function spawnWord() {
+            let numberToSpawn = nextNumber;
+            let textToSpawn = zubiCode[numberToSpawn];
+
+            // If the next number is not in the Zubi code, skip to the next available one
+            while (!textToSpawn && nextNumber <= 100) {
+                nextNumber++;
+                numberToSpawn = nextNumber;
+                textToSpawn = zubiCode[numberToSpawn];
+            }
+
+            if (textToSpawn) {
+                const x = Math.random() * (canvas.width - 200) + 100;
+                fallingWords.push({
+                    text: textToSpawn,
+                    number: numberToSpawn,
+                    x: x,
+                    y: -50,
+                    color: getRandomColor(),
+                    size: 25 + Math.random() * 15,
+                    isClicked: false
+                });
+            }
+
+            nextNumber++;
+            if (nextNumber > 100) {
+                nextNumber = 1;
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            fallingWords.forEach(word => {
+                ctx.fillStyle = word.color;
+                ctx.font = `${word.size}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillText(word.text, word.x, word.y);
+            });
+        }
+
+        function update(timestamp) {
+            if (!lastTimestamp) {
+                lastTimestamp = timestamp;
+            }
+            const deltaTime = (timestamp - lastTimestamp) / 1000; // in seconds
+            lastTimestamp = timestamp;
+
+            fallingWords.forEach(word => {
+                word.y += speed * deltaTime;
+            });
+
+            // Remove words that have fallen off the screen
+            fallingWords = fallingWords.filter(word => word.y < canvas.height + 50);
+
+            if (timestamp - lastSpawnTime > spawnInterval) {
+                spawnWord();
+                lastSpawnTime = timestamp;
+            }
+
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        canvas.addEventListener('mousedown', function(event) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            for (let i = fallingWords.length - 1; i >= 0; i--) {
+                const word = fallingWords[i];
+                const textMetrics = ctx.measureText(word.text);
+                const textWidth = textMetrics.width;
+                const textHeight = word.size;
+
+                if (mouseX > word.x - textWidth / 2 &&
+                    mouseX < word.x + textWidth / 2 &&
+                    mouseY > word.y - textHeight &&
+                    mouseY < word.y) {
+
+                    if (word.number === score + 1) {
+                        score++;
+                        scoreText.textContent = 'Score: ' + score;
+                        fallingWords.splice(i, 1);
+                        if (score >= 10) {
+                            alert('You won! You counted to ' + score + '! Play again to count even higher!');
+                            resetGame();
+                        }
+                    } else {
+                        score = 0;
+                        scoreText.textContent = 'Score: ' + score;
+                        fallingWords = []; // Clear all words
+                        nextNumber = 1;
+                    }
+                    break;
+                }
+            }
+        });
+
+        function resetGame() {
+            score = 0;
+            scoreText.textContent = 'Score: ' + score;
+            fallingWords = [];
+            nextNumber = 1;
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            resetGame(); // Reset game on resize to avoid issues
+        });
+
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html> why did unsafe my toe have to paste it again how do we break the code change
